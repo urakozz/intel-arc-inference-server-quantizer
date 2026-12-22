@@ -140,7 +140,7 @@ stage_check() {
 
 - source: \`$MODEL\` at \`$(basename "$SNAP")\` (NVIDIA, licence OpenMDW-1.1: https://openmdw.ai/license/1-1/ - a
   copy of the licence and NVIDIA's notices must travel with any published copy of this export); made $(date -u +%Y-%m-%dT%H:%MZ)
-- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + the cached-OpenCodeInstruct commit; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
+- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + our local commits; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
 - recipe: \`tools/quantize/quantize_nemotron.sh\` - W4A16, group 64, symmetric, format auto_round:auto_gptq,
   $( [ "$ITERS" = 0 ] && echo "RTN weighted by the activation importance of" || echo "tuned: $ITERS iterations on") $NSAMPLES x $SEQLEN rows of \`$DATASET\`, batch $BATCH;
   int4: every block's routed and shared experts, latent projections, Mamba in_proj / out_proj, attention q/k/v/o, and

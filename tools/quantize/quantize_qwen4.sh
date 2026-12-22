@@ -234,7 +234,7 @@ stage_check() {
 
 ## Quantisation provenance
 
-- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + the cached-OpenCodeInstruct commit; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)')), transformers $("$VENVPY" -c 'import transformers; print(transformers.__version__)')
+- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + our local commits; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)')), transformers $("$VENVPY" -c 'import transformers; print(transformers.__version__)')
 - recipe: \`BITS=$BITS tools/quantize/quantize_qwen4.sh $KIND\` - W${BITS}A16, group 64, symmetric, format auto_round:auto_gptq,
   $( [ "$KIND" = rtn ] && echo "round to nearest (no calibration)" || echo "tuned: $ITERS iterations on $NSAMPLES x $SEQLEN rows of \`$DATASET\`, batch $BATCH");
   kept bf16: routers, hyper-connections, shared_expert_gate, GDN in_proj_a / in_proj_b, the QSA indexer, the PLE

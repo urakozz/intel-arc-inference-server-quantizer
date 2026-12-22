@@ -141,7 +141,7 @@ stage_check() {
 
 ## Quantisation provenance
 
-- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + the cached-OpenCodeInstruct commit; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
+- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + our local commits; version string $("$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
 - recipe: \`tools/quantize/quantize_ripple.sh\` - W4A16, group 64, symmetric, format auto_round:auto_gptq,
   $( [ "$ITERS" = 0 ] && echo "RTN on" || echo "tuned: $ITERS iterations on") $NSAMPLES x $SEQLEN rows of \`$DATASET\`, batch $BATCH x $GAS;
   int4: $( [ "$ATTN" = bf16 ] && echo "the MLP (gate / up / down); self_attn q / k / v / o / g kept bf16" || echo "every linear of the 80 blocks (self_attn q / k / v / o / g, MLP gate / up / down)");
