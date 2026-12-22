@@ -30,6 +30,10 @@ these are the files under `tools/oracle/third_party/` and the reference ports th
 `tools/quantize/auto-round-local.patch` is a change to [AutoRound](https://github.com/intel/auto-round)
 (Apache-2.0) and is offered under Apache-2.0 as well.
 
+The function `exp_engine` in `tools/oracle/nemotron_mamba_ops.py` follows the single precision exp of
+[SLEEF](https://github.com/shibatch/sleef), Copyright Naoki Shibata and contributors 2010 - 2025, under BSL-1.0. The
+license text is in `LICENSES/BSL-1.0.txt`.
+
 ## Contributions
 
 Contributions are accepted under the engine's contributor grant
