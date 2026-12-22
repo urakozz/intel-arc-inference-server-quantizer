@@ -1,5 +1,5 @@
-# Sourced by quantize_qwen4exp.sh and quantize_dflash.sh before ar_pin.sh: the LATEST AutoRound of our
-# clone instead of a fixed pin. The Qwen3.8 scripts do not use this; they keep ar_pin.sh's pin.
+# Sourced by the quantize scripts (Qwen3.8, Qwen4, Flash-Next, DFlash, d1, Ripple, Nemotron) before ar_pin.sh:
+# the LATEST AutoRound of our clone instead of a fixed pin.
 #
 # In:  AR_REPO the clone (default ~/auto-round); AR_REF the branch to build (default local-patches-v2 = upstream
 #      intel/auto-round main + our local commits, however many);

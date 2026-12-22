@@ -28,26 +28,27 @@ Apply with `git apply tools/quantize/auto-round-local.patch` in an auto-round
 checkout, or keep them on a local branch and rebase. Re-checked against 0.17.0 @ `6afaecdb`
 (2026-10-06): still not upstream (the `os_cnt` reset is still outside the loop, `WrapperLinear`
 still has no `in_features`), and the patch still applies cleanly (`git apply --check`, offsets
-only). **Both Qwen3.8 scripts apply it since 2026-10-06** (`tools/quantize/ar_pin.sh`,
-`AR_PATCH=1`, the default; `AR_PATCH=0` builds the commit as is, into its own package directory);
-`quantize_kolibri1.sh` does not (see above). The published checkpoints below say which build made
+only). No script applies it any more: the BOS/EOS reset is upstream (#2591) and no path here reads
+`WrapperLinear.in_features`; `ar_pin.sh` still can (`AR_PATCH=1`). The published checkpoints below say which build made
 them.
 
 ## AutoRound version (all scripts)
 
 | script | auto-round | why |
 |---|---|---|
-| `quantize_qwen38_tuned.sh` | **0.17.0, intel/auto-round main `6afaecdbe4092dc803f3e91026fe81a65b64b372`** (`AR_COMMIT`) + `auto-round-local.patch` | the calibrated path packs `lm_head` on 0.17.0 (checked below) |
-| `quantize_qwen38_rtn.sh` | **0.17.0 @ `6afaecdb` + `auto-round-local.patch`, with `--disable_low_cpu_mem_usage`** (since 2026-10-06; 0.14.2 before) | that flag takes the path that packs `lm_head`; the default low-CPU-memory RTN path still drops it on 0.17.0 (below). Holds the whole bf16 model in RAM: refuses below `RTN_MIN_RAM_GB` (64) available |
+| `quantize_qwen38_tuned.sh` | the latest `local-patches-v2` head of `~/auto-round` (`ar_latest.sh`), hash and upstream base recorded in the README, `AR_PATCH=0`; calibration `DATASET`, OpenCodeInstruct through the chat template | the calibrated path packs `lm_head` (checked below) |
+| `quantize_qwen38_rtn.sh` | the same, with `--disable_low_cpu_mem_usage` | that flag takes the path that packs `lm_head`; the default low-CPU-memory RTN path still drops it (below). Holds the whole bf16 model in RAM: refuses below `RTN_MIN_RAM_GB` (64) available |
 | `quantize_kolibri1.sh` | 0.17.0 @ `6afaecdb` | the 2026-10-05 decision; Kolibri keeps lm_head bf16, so the bug is not exercised |
 | `quantize/quantize_qwen4exp.sh` (Flash-Next) | **the LATEST of our fork: the hash branch `local-patches-v2` of `~/auto-round` (`AR_REPO`, `AR_REF`) has when the run starts** (2026-11-13: `8186d8b66af4bd56c9c352951786216bff7281f5` = intel/auto-round main `42db5d3a` + the cached-OpenCodeInstruct commit; version string 0.17.0), **no patch file** (`AR_PATCH=0`); the resolved hash and its upstream base go into the export's README and `qwen4exp_recipe.json`; `tools/quantize/ar_latest.sh` | per-block resume, the vectorised QSA indexer, its own MTP export, OpenCodeInstruct from the cache; see "Qwen3.8-Flash-Next: our AutoRound export" below |
 | `quantize/quantize_dflash.sh` (the DFlash 2 drafter) | the same: the latest `local-patches-v2` head, hash and upstream base recorded in `dflash_recipe.json` and the README, `AR_PATCH=0` | the calibration rows are our own tensors, so neither fix of the patch is on its path; see "The DFlash 2 drafter" below |
 | `quantize/quantize_qwen4.sh` (Qwen4-35B-A3B) | the same: the latest `local-patches-v2` head, recorded in `<OUT>/ar_commit`, `qwen4exp_recipe.json` and the README, `AR_PATCH=0`; the venv's own transformers (the Qwen4 classes) | see "Qwen4-35B-A3B" below |
 | `quantize/quantize_d1.sh` (d1-Omni-2B and d1-2B W8A8) | the same: the latest `local-patches-v2` head, recorded in `<OUT>/ar_commit` and the file's header, `AR_PATCH=0`; the d1 venv's own transformers 5.19.0 | the rotation and the activation rounding are registered from `d1/d1_w8a8.py`; see "d1-Omni-2B and d1-2B" below |
 
-**Latest, not a pin (Flash-Next and DFlash scripts).** `ar_latest.sh` runs `git rev-parse` on `AR_REF` in `AR_REPO` once when `start` / `run` begins and exports the 40-hex hash as `AR_COMMIT` (the detached run builds that same hash even if the branch moves); it never fetches, pulls or rebases `~/auto-round`. `ar_pin.sh` keys the package cache on the hash (`~/.cache/auto-round-<hash8>-plain-pkg`), so a moved branch rebuilds. A run records its hash in `ar_commit` (Flash-Next: `<OUT>/ar_commit`; DFlash: `<OUT>.work/ar_commit`) and never switches: `start` or `run` on a run whose branch has moved refuses and names the recorded hash; `AR_COMMIT=<recorded hash>` resumes on the old build (an old run with progress but no record needs the same).
+**Latest, not a pin (every script but Kolibri's).** `ar_latest.sh` runs `git rev-parse` on `AR_REF` in `AR_REPO` once when `start` / `run` begins and exports the 40-hex hash as `AR_COMMIT` (the detached run builds that same hash even if the branch moves); it never fetches, pulls or rebases `~/auto-round`. `ar_pin.sh` keys the package cache on the hash (`~/.cache/auto-round-<hash8>-plain-pkg`), so a moved branch rebuilds. A run records its hash in `ar_commit` (Flash-Next: `<OUT>/ar_commit`; DFlash: `<OUT>.work/ar_commit`) and never switches: `start` or `run` on a run whose branch has moved refuses and names the recorded hash; `AR_COMMIT=<recorded hash>` resumes on the old build (an old run with progress but no record needs the same). The Qwen3.8 scripts run in one go and keep no `ar_commit`: the hash is in the export's README.
 
-**Install (Qwen3.8 scripts, `tools/quantize/ar_pin.sh`).** Clones `AR_REPO` (default
+**The Qwen3.8 scripts on the latest (2026-12-22, 0.18.0, upstream `3ae68f72`).** Both scripts on a tiny random Qwen3 (2 layers, Qwen3.8's tokenizer) on CPU: tuned (4 iterations, 8 x 256 rows of OpenCodeInstruct) VERIFIED, RTN VERIFIED, both `lm_head` packed. RTN without `--disable_low_cpu_mem_usage` still ships a plain `lm_head.weight` and fails the checker, so the flag stays. The 27B has not been run on it. The sections below are the earlier checks, on 0.17.0 with `auto-round-local.patch`.
+
+**Install (`tools/quantize/ar_pin.sh`; its defaults, which no script uses now).** Clones `AR_REPO` (default
 `https://github.com/intel/auto-round`, or any local clone that contains the commit) into
 `~/.cache/auto-round-src`, checks out `AR_COMMIT`, applies `auto-round-local.patch` (`AR_PATCH=1`,
 the default), and installs it with `--no-deps --target` into
@@ -199,9 +200,8 @@ tools/quantize_kolibri1.sh --dry-run          # the exact commands, nothing run
 **AutoRound for Kolibri is NOT the Qwen3.8 pin.** The decision (2026-10-05): intel/auto-round
 main at `6afaecdbe4092dc803f3e91026fe81a65b64b372` (0.17.0), the `AR_COMMIT` in the script, installed
 into `VENVPY` on first use from `AR_SRC` (a clean checkout at that commit - verified - or the pip
-git URL); `kolibri_recipe.json` and the card record it. Both Qwen3.8 scripts use the same commit
-since 2026-10-06, with `auto-round-local.patch` applied (see "AutoRound version" above); Kolibri's
-does not need the patch's dataset fix (it passes pre-tokenised rows). Checked for Kolibri on a tiny random Kolibri (below): the 0.17.0 API names
+git URL); `kolibri_recipe.json` and the card record it. It passes pre-tokenised rows, so it does
+not need `auto-round-local.patch`'s dataset fix. Checked for Kolibri on a tiny random Kolibri (below): the 0.17.0 API names
 (`scheme`, `group_size`, `sym` - the CLI has only `--asym` -, `iters`, `nsamples`, `seqlen`,
 `low_gpu_mem_usage`, `device_map`/`--device`, `ignore_layers`/`--fp_layers` substring match,
 `model_dtype`, `disable_opt_rtn`, `disable_model_free`); its fused-MoE unfusing only touches 3-D

@@ -3,17 +3,12 @@
 # Mode: tuned (AutoRound sign-SGD with calibration)
 #
 # Recipe:
-#   - auto-round = intel/auto-round main at AR_COMMIT (0.17.0), the version
-#     tools/quantize_kolibri1.sh uses. Until
-#     2026-10-06 this script pinned v0.14.2, because a later main's shard writer
-#     silently dropped the lm_head packing under --quant_lm_head. Re-checked on
-#     0.17.0 (tools/quantize/README.md, "AutoRound version"): THIS path - the
-#     calibrated one - packs lm_head and its export is byte-identical to
-#     0.14.2's on tiny random LLaMA / Qwen3 models; the RTN path
-#     (--iters 0 --disable_opt_rtn) still drops it on 0.17.0, so
-#     quantize_qwen38_rtn.sh works around it (--disable_low_cpu_mem_usage).
-#   - tools/quantize/auto-round-local.patch is applied on top (AR_PATCH=1, the
-#     default; tools/quantize/ar_pin.sh): neither fix is upstream in 0.17.0.
+#   - auto-round = the latest of our clone (tools/quantize/ar_latest.sh: branch
+#     local-patches-v2 of ~/auto-round, intel/auto-round main + our local
+#     commits). The calibrated path packs lm_head under --quant_lm_head
+#     (tools/quantize/README.md, "AutoRound version").
+#   - calibration: DATASET, OpenCodeInstruct through the model's chat template,
+#     from the cached parquet shards: the model is for agentic coding.
 #   - W4A16, group_size 64, symmetric  -> matches the b70 kernels' g64 tiles
 #     and the dequant contract w = (q-8)*scale, qzeros 0x77777777.
 #   - --quant_lm_head + format auto_round:auto_gptq -> int4 lm_head, the
@@ -27,8 +22,8 @@
 #
 # Usage (on the GPU machine, from the repo):  bash tools/quantize_qwen38_tuned.sh
 #   overridables: MODEL, OUT, DEVICE (default 1 = second B70), VENVPY,
-#                 AR_REPO (git URL or local clone containing AR_COMMIT), AR_PATCH (1 / 0),
-#                 EXTRA (more auto_round flags, e.g. "--nsamples 512"; recorded in the README)
+#                 AR_REPO (the clone, ~/auto-round), AR_REF (its branch), AR_COMMIT (exactly that commit),
+#                 DATASET, EXTRA (more auto_round flags, e.g. "--nsamples 512"; recorded in the README)
 set -euo pipefail
 
 # --- expected console noise (harmless, do not chase) ------------------------
@@ -48,16 +43,25 @@ MODEL="${MODEL:-Qwen/Qwen3.8-27B}"
 DEVICE="${DEVICE:-1}"
 VENVPY="${VENVPY:-$HOME/auto-round/.venv/bin/python}"   # torch-2.13+xpu venv; NOT modified
 OUT="${OUT:-$HOME/models/qwen38-27b-w4g64-tuned}"
-MODE_FLAGS=""                               # tuned sign-SGD (200 iters, 128 x 2048 pile-10k): hours, best accuracy
+DATASET="${DATASET:-nvidia/OpenCodeInstruct:apply_chat_template}"
+MODE_FLAGS=""                               # tuned sign-SGD (200 iters, 128 x 2048 rows of DATASET): hours, best accuracy
 
-# --- auto-round 0.17.0 @ AR_COMMIT + the local patch, beside the venv (one-time); cd /tmp
+# --- calibration data: every cached shard, or the dataset's shuffle would draw from a part of it
+if [ "${DATASET%%:*}" = nvidia/OpenCodeInstruct ]; then
+  n=$(ls "$HOME"/.cache/huggingface/hub/datasets--nvidia--OpenCodeInstruct/snapshots/*/data/train-*.parquet 2>/dev/null | wc -l)
+  [ "$n" -eq 50 ] || { echo "calibration data: $n of 50 nvidia/OpenCodeInstruct parquet shards in the HF cache" >&2; exit 2; }
+fi
+
+# --- the latest auto-round of our clone, beside the venv (built once a commit); cd /tmp
+. "$HERE/quantize/ar_latest.sh"
+ar_resolve || exit 2
 . "$HERE/quantize/ar_pin.sh"
 
 # --- quantize (from /tmp, so no source checkout is on sys.path) -------------
 PYTHONPATH="$PKG" "$VENVPY" -m auto_round "$MODEL" \
   --scheme W4A16 --group_size 64 --quant_lm_head \
   --format "auto_round:auto_gptq" \
-  $MODE_FLAGS ${EXTRA:-} \
+  $MODE_FLAGS --dataset "$DATASET" ${EXTRA:-} \
   --device "$DEVICE" --low_gpu_mem_usage \
   --output_dir "$OUT"
 
@@ -70,10 +74,10 @@ cat >> "$D/README.md" <<EOF
 
 ## Quantisation provenance
 
-- tool: $AR_DESC
+- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + our local commits; version string $(PYTHONPATH="$PKG" "$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
 - recipe: \`tools/quantize_qwen38_tuned.sh\` - \`--scheme W4A16 --group_size 64 --quant_lm_head
-  --format auto_round:auto_gptq --low_gpu_mem_usage ${EXTRA:-}\`, defaults otherwise (200 iters,
-  128 x 2048 samples of NeelNanda/pile-10k)
+  --format auto_round:auto_gptq --low_gpu_mem_usage --dataset $DATASET ${EXTRA:-}\`,
+  defaults otherwise (200 iters, 128 x 2048 samples)
 - source: \`$MODEL\`; made $(date -u +%Y-%m-%dT%H:%MZ)
 - checked by \`tools/quantize/check_gptq_export.py\`: int4 g64 sym, lm_head packed, qzeros 0x77777777
 EOF

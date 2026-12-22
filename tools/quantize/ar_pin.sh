@@ -1,9 +1,9 @@
-# Sourced by tools/quantize_qwen38_{tuned,rtn}.sh: installs auto-round at AR_COMMIT (0.17.0),
-# with tools/quantize/auto-round-local.patch applied unless AR_PATCH=0, beside the venv, once.
-# tools/quantize/quantize_qwen4exp.sh pins its own AR_COMMIT (and AR_PATCH=0) before sourcing.
+# Sourced by the quantize scripts after ar_latest.sh, which sets AR_COMMIT, AR_REPO and AR_PATCH=0: installs
+# auto-round at AR_COMMIT beside the venv, once. The defaults below (0.17.0 with auto-round-local.patch) are for a
+# caller that sets none of them.
 #
 # In:  HERE (tools/), VENVPY (python with torch/transformers; NOT modified),
-#      AR_COMMIT the commit to build (default 6afaecdb, 0.17.0: the Qwen3.8 scripts' pin)
+#      AR_COMMIT the commit to build (default 6afaecdb, 0.17.0)
 #      AR_REPO  where the source comes from: a git URL or a local clone that contains AR_COMMIT
 #               (default https://github.com/intel/auto-round)
 #      AR_PATCH 1 (default): apply auto-round-local.patch - neither fix is upstream in 0.17.0:

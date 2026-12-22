@@ -3,19 +3,17 @@
 # Mode: rtn (plain round-to-nearest, no calibration)
 #
 # Recipe:
-#   - auto-round 0.17.0 at AR_COMMIT + tools/quantize/auto-round-local.patch
-#     (tools/quantize/ar_pin.sh, the tuned script's install), with
-#     --disable_low_cpu_mem_usage. Until 2026-10-06 this script pinned v0.14.2:
-#     with the default low_cpu_mem_usage, 0.17.0's RTN (zero-shot) loop quantises
-#     lm_head as a "remaining layer" but never packs it, and ShardWriter.finalize
-#     writes the plain lm_head.weight while config.json's extra_config still
-#     declares lm_head bits 4 (auto_round/compressors/orchestrator.py, "Quantizing
-#     remaining layer", has no immediate_pack). --disable_low_cpu_mem_usage takes
-#     the path that packs at export: byte-identical to 0.14.2 on tiny random
-#     LLaMA / Qwen3 models (tools/quantize/README.md, "AutoRound version"). Its
-#     price: the whole bf16 model in RAM (~54 GB for the 27B), so the script
-#     refuses below RTN_MIN_RAM_GB (64) of available memory. The checker below
-#     refuses an export whose lm_head is not packed either way.
+#   - auto-round = the latest of our clone (tools/quantize/ar_latest.sh: branch
+#     local-patches-v2 of ~/auto-round, intel/auto-round main + our local
+#     commits), with --disable_low_cpu_mem_usage: with the default
+#     low_cpu_mem_usage the RTN (zero-shot) loop quantises lm_head as a
+#     "remaining layer" but never packs it, and the export ships the plain
+#     lm_head.weight while config.json's extra_config declares lm_head bits 4
+#     (seen on 0.17.0 and still on 0.18.0, 3ae68f72, 2026-12-22;
+#     tools/quantize/README.md, "AutoRound version"). The flag's price: the
+#     whole bf16 model in RAM (~54 GB for the 27B), so the script refuses below
+#     RTN_MIN_RAM_GB (64) of available memory. The checker below refuses an
+#     export whose lm_head is not packed either way.
 #   - W4A16, group_size 64, symmetric  -> matches the b70 kernels' g64 tiles
 #     and the dequant contract w = (q-8)*scale, qzeros 0x77777777.
 #   - --quant_lm_head + format auto_round:auto_gptq -> int4 lm_head, the
@@ -25,11 +23,11 @@
 #     prefill later; same checkpoint, no format change needed.
 #   - The export is refused unless tools/quantize/check_gptq_export.py (the
 #     engine loader's rules) passes, and README.md in the export records the
-#     auto-round version, commit and patch.
+#     auto-round version and commit.
 #
 # Usage (on the GPU machine, from the repo):  bash tools/quantize_qwen38_rtn.sh
 #   overridables: MODEL, OUT, DEVICE (default 1 = second B70), VENVPY,
-#                 AR_REPO (git URL or local clone containing AR_COMMIT), AR_PATCH (1 / 0),
+#                 AR_REPO (the clone, ~/auto-round), AR_REF (its branch), AR_COMMIT (exactly that commit),
 #                 RTN_MIN_RAM_GB (64), EXTRA (more auto_round flags; recorded in the README)
 set -euo pipefail
 
@@ -60,7 +58,9 @@ if [ -r /proc/meminfo ]; then
     echo "Free memory, or set RTN_MIN_RAM_GB lower for a smaller MODEL." >&2; exit 2; }
 fi
 
-# --- auto-round 0.17.0 @ AR_COMMIT + the local patch, beside the venv (one-time); cd /tmp
+# --- the latest auto-round of our clone, beside the venv (built once a commit); cd /tmp
+. "$HERE/quantize/ar_latest.sh"
+ar_resolve || exit 2
 . "$HERE/quantize/ar_pin.sh"
 
 # --- quantize (from /tmp, so no source checkout is on sys.path) -------------
@@ -80,7 +80,7 @@ cat >> "$D/README.md" <<EOF
 
 ## Quantisation provenance
 
-- tool: $AR_DESC
+- tool: auto-round at \`$AR_COMMIT\` (our fork, branch \`$AR_REF\`: intel/auto-round main \`$AR_BASE\` + our local commits; version string $(PYTHONPATH="$PKG" "$VENVPY" -c 'import auto_round; print(auto_round.__version__)'))
 - recipe: \`tools/quantize_qwen38_rtn.sh\` - \`--scheme W4A16 --group_size 64 --quant_lm_head
   --format auto_round:auto_gptq $MODE_FLAGS --low_gpu_mem_usage ${EXTRA:-}\`
 - source: \`$MODEL\`; made $(date -u +%Y-%m-%dT%H:%MZ)
