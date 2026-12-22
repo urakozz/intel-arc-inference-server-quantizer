@@ -22,8 +22,8 @@ A row dequantises to bf16(float(q) x float(s)) (qwen4exp_ref.PleTable's int8 rea
 Written as `<out>/ple_int8-000NN-of-00017.safetensors` (one file per head, then the I64 constants) and a
 `model.safetensors.index.json` (loader::SafetensorsSet refuses an index-less directory); every file's
 metadata says {source: <repo>@<revision>, rule: "row-int8-spec9", scale}. The source is read by mmap in
-chunks of 65,536 rows and each head's q streamed to its file (peak RAM ~0.3 GB, ESTIMATED); on the real
-table: 51.2 GB of q + 0.64 GB of bf16 scales (1.28 GB f32) out (derived).
+chunks of 65,536 rows and each head's q streamed to its file (peak RAM ~0.3 GB); the real table is
+51.2 GB of q + 0.64 GB of bf16 scales (1.28 GB f32).
 """
 import argparse
 import json

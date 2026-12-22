@@ -8,7 +8,7 @@ Flash-Next's own chat template.
 The recordings' `prompt_ids` are Qwen3.8-27B tokens, and Flash-Next's tokenizer and chat template are not
 Qwen3.8-27B's, so each request is rendered again exactly as inkling_sources.py renders it for Inkling (its messages
 and tools through the target's template, add_generation_prompt, the request's reasoning_effort when it sets one),
-one ids file a request. The taps stage runs one `b70-decode --parallel pp --dump-taps` over all of them: a greedy
+one ids file a request. The taps stage runs one `b70-decode --dump-taps` over all of them: a greedy
 continuation each, the drafter tuned on the text the engine itself writes. The same held-out rule
 (`opencode-session-2` refused; A4 / golden never pass through here) and `--done`.
 """

@@ -2,7 +2,7 @@
 # One command: mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano) -> the int4 sidecar of its gated-delta
 # projections: AutoRound W4A16 g64 symmetric over the 32 gated-delta sublayers' wq, wk, wv, wo_gate, w_decay,
 # w_beta, wo, pre-rotated by a block Hadamard of 128 on the input, calibrated on the model's own answers.
-# Runs on a CUDA machine with ~200 GB RAM and one 80 GB GPU (an H100 was used), not on the B70 box.
+# Runs on a CUDA machine with ~200 GB RAM and one 80 GB GPU (H100 class).
 #
 #   tools/quantize/quantize_nemochonk.sh dry-run       resolve the snapshot, AutoRound, the fork; check resources
 #   tools/quantize/quantize_nemochonk.sh selftest      unit tests + AutoRound on a tiny random model (~1 min)

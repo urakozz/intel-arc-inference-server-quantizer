@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command: Kolibri-1 (Aleph-Alpha/Kolibri-1-BF16) -> int4 g64 symmetric AutoRound, GPTQ export,
-# German-first calibration - the decision, encoded stage by stage.
+# German-first calibration, stage by stage.
 #
 #   tools/quantize_kolibri1.sh [--only STAGE | --from STAGE] [--dry-run] [--list]
 #
@@ -18,14 +18,14 @@
 #   card      the model card for urakozz/Kolibri-1-W4A16-g64-AutoRound-GPTQ  .../card.py
 #
 # Settings that are fixed and not overridable: scheme W4A16, group_size 64, symmetric,
-# format auto_round:auto_gptq, model dtype bf16, bf16 for the router, expert_bias, shared experts,
+# format auto_round:auto_gptq, model dtype bf16, bf16 for the router, expert_bias,
 # norms, embed_tokens and lm_head (no --quant_lm_head), seqlen 2048 for the real run.
 #
 # Overridables (environment):
 #   MODEL     the bf16 model: HF id or snapshot dir            (Aleph-Alpha/Kolibri-1-BF16)
 #   OUT       work + output directory                          ($HOME/models/kolibri1-w4g64)
 #   DEVICE    cpu | xpu | cuda: AutoRound's device_map, the reference passes, hf generation (cpu)
-#   NSAMPLES  base calibration rows of SEQLEN tokens           (1024 = 2.1M tokens; spec: 1024-2048)
+#   NSAMPLES  base calibration rows of SEQLEN tokens           (1024 = 2.1M tokens; 1024-2048)
 #   ATTN      int4 | bf16 | both - attention precision arms    (both = measure both)
 #   ITERS (200), SEQLEN (2048), EVAL_ROWS (32 per held-out set), COVERAGE_FLOOR (2048),
 #   COVERAGE_ROUNDS (4), GEN_BACKEND (auto | vllm | hf), TP (vLLM tensor parallel, 1), ARM (card: auto),
@@ -40,9 +40,8 @@
 # Bienenelfe 1.1 runs through this script too: tools/quantize_bienenelfe11.sh sets KOLIBRI_VARIANT=bienenelfe11
 # (its own defaults, and the extra first stage bf16 that dequantises the FP8 release).
 #
-# The AutoRound version is NOT the Qwen3.8 scripts' pinned v0.14.2: Kolibri uses auto-round main at
-# AR_COMMIT (0.18.0), checked on a tiny Kolibri and a tiny Bienenelfe 1.1: per-expert qweight/qzeros/scales
-# complete, GPTQ v1 layout, accepted by the check stage, a tuning run stopped after a layer and resumed.
+# AutoRound: intel/auto-round main at AR_COMMIT (0.18.0): per-expert qweight/qzeros/scales complete, GPTQ v1 layout,
+# accepted by the check stage.
 #
 # Resume: rtn and tune keep a per-layer checkpoint per arm ($OUT/resume/<stage>-attn_<arm>, AutoRound's
 # AR_RESUME_DIR, plus its offload space $OUT/work/<stage>-attn_<arm>) and a finished arm leaves
@@ -88,7 +87,7 @@ DOC_GEN_MAX="${DOC_GEN_MAX:-768}"
 DOC_TOKENS="${DOC_TOKENS:-1200}"
 VENVPY="${VENVPY:-$HOME/auto-round/.venv/bin/python}"
 GEN_PY="${GEN_PY:-$VENVPY}"
-AR_COMMIT=50d5939a2e31577b6bf3c422814c1b1108f092e1      # intel/auto-round main, 2026-12-09, version 0.18.0
+AR_COMMIT=50d5939a2e31577b6bf3c422814c1b1108f092e1      # intel/auto-round main, version 0.18.0
 AR_SRC="${AR_SRC:-git+https://github.com/intel/auto-round@$AR_COMMIT}"
 
 only="" from="" dry=0

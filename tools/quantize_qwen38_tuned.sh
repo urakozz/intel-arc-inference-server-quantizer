@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# One command: quantize Qwen3.8-27B optimally for the Intel Arc B70 engine.
+# One command: quantize Qwen3.8-27B for the Intel Arc B70 engine.
 # Mode: tuned (AutoRound sign-SGD with calibration)
 #
 # Recipe:
-#   - auto-round = the latest of our clone (tools/quantize/ar_latest.sh: branch
-#     local-patches-v2 of ~/auto-round, intel/auto-round main + our local
-#     commits). The calibrated path packs lm_head under --quant_lm_head
-#     (tools/quantize/README.md, "AutoRound version").
+#   - auto-round = the newest commit of a local clone (tools/quantize/ar_latest.sh: branch
+#     local-patches-v2 of ~/auto-round, intel/auto-round main + local
+#     commits). The calibrated path packs lm_head under --quant_lm_head.
 #   - calibration: DATASET, OpenCodeInstruct through the model's chat template,
 #     from the cached parquet shards: the model is for agentic coding.
-#   - W4A16, group_size 64, symmetric  -> matches the b70 kernels' g64 tiles
+#   - W4A16, group_size 64, symmetric  -> matches the engine's int4 g64 kernels
 #     and the dequant contract w = (q-8)*scale, qzeros 0x77777777.
-#   - --quant_lm_head + format auto_round:auto_gptq -> int4 lm_head, the
-#     single biggest remaining perf item (2.54 GB -> 0.68 GB read per token).
-#   - Note on XMX: W4A16-g64 IS the optimal decode format for the B70
-#     (decode is bandwidth-bound). XMX/MXFP4 only matters for compute-bound
-#     prefill later; same checkpoint, no format change needed.
+#   - --quant_lm_head + format auto_round:auto_gptq -> int4 lm_head
+#     (0.68 GB read per token instead of bf16's 2.54 GB).
 #   - The export is refused unless tools/quantize/check_gptq_export.py (the
 #     engine loader's rules) passes, and README.md in the export records the
 #     auto-round version and commit.

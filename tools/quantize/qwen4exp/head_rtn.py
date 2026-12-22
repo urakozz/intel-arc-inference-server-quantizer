@@ -11,7 +11,7 @@ symmetric, group 64, scale f16(2 amax / 15) rounded to nearest even, q = clamp(r
 the stored scale, an all-zero group scale 0 and q 8; GPTQ v1 packing, qzeros 0x77777777) into `lm_head.qweight`
 / `scales` / `qzeros` in the same file, updates the index and declares the head 4-bit in `quantization_config`
 (config.json and quantization_config.json: `extra_config["lm_head"]`, as AutoRound's `quant_lm_head` does).
-AutoRound's own head would be RTN too ("using rtn to quantize lm_head", and at the pinned commit with BF16
+AutoRound's own head would be RTN too ("using rtn to quantize lm_head", and with BF16
 scales the loader refuses); nothing tuned is lost. A rerun on a packed head does nothing.
 """
 import argparse

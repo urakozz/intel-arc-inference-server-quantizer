@@ -22,9 +22,7 @@
 #          calibration activations, 2 x 5.4 GB, overwritten each block) - after a stop, `start` again continues at
 #          the first unfinished block.
 #          ATTN=int4 (default): every linear of the 80 blocks int4. ATTN=bf16: self_attn q/k/v/o/g kept bf16
-#          (extra_config bits 16, which the loader accepts today), only the MLP int4 - the fallback if int4
-#          attention costs too much quality; int8 attention would be this export with the engine quantising the
-#          bf16 attention to int8 at load (its lm_head int8 path), as the loader takes int4 and bf16 only.
+#          (extra_config bits 16, which the loader accepts), only the MLP int4: higher quality for more bytes.
 #   scales every int4 group scale in f16 (tools/quantize/qwen4exp/scales_f16.py; a tuned export is already f16)
 #   bf16   every tensor AutoRound did not quantise is bitwise the source's (tools/quantize/qwen4exp/bf16_same.py)
 #   check  tools/quantize/ripple/check.py (config, remote code, tokenizer and template the source's, the attention

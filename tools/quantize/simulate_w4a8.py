@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Simulate W4A8 on the checkpoint we actually ship, without re-quantising it.
+"""Simulate W4A8 on an int4 g64 export, without re-quantising it.
 
-The engine's W4A8 design
-keeps the existing int4 g64 weights untouched and quantises ACTIVATIONS to int8
-dynamically, per token, at runtime. So the accuracy question is not about a new
-checkpoint: it is about what per-token int8 activations do to *these* weights.
-
-This script answers that by loading the shipped checkpoint and inserting the
+W4A8 keeps the int4 g64 weights untouched and quantises ACTIVATIONS to int8
+dynamically, per token, at runtime. This script measures what per-token int8
+activations do to those weights: it loads the checkpoint and inserts the
 activation quantiser in front of each decoder linear, then comparing greedy
 tokens against the same model with the quantiser off. Same weights, same
 rounding, one variable.

@@ -6,8 +6,7 @@
     make_synth.py <out-dir> --form ours --tokenizer <dir> [--config <config.json>] [--layers 4]
                   [--ple-base 1000] [--mtp] [--seed 0] [--int3 all|<layer>,<layer>...] [--bits 8]
 
-loader, planner and engine are built before any real checkpoint is on the GPU machine, and
-golden gates need a checkpoint the engine and the reference both read. This writes one: every
+The loader, planner and engine tests need a small checkpoint the engine and the reference both read. This writes one: every
 tensor named, typed and shaped as the export of `form` names it (`tools/oracle/qwen4exp_ref.py`
 `expected_names`), random weights, and only the first N layers:
 
@@ -34,7 +33,7 @@ tensor named, typed and shaped as the export of `form` names it (`tools/oracle/q
                 column n byte k % 4 of word [k // 4][n], low byte first: qweight I32 [K/4, N], qzeros I32
                 [K/64, N/4] all 0x7f7f7f7f (zero 128 stored minus one); config.json's bits 8. Not with --int3.
   --mtp         the head's `mtp.*` (bf16, per-expert `.weight` experts; with --bits 8 its routed experts int8)
-  a dense model (a config without experts - num_experts absent or 0: shapes/q4d.config.json, the Qwen4-27B guess,
+  a dense model (a config without experts - num_experts absent or 0: shapes/q4d.config.json,
                 written by transformers' Qwen4Config; it has no PLE): every layer's (and the head's) MLP is
                 mlp.gate_proj / up_proj / down_proj at intermediate_size, int4 g64 in `ours` (the head's bf16), no
                 router or experts.
@@ -52,9 +51,9 @@ norm and dt_bias 1 + 0.1 N(0,1), A_log = log U(1, 16), conv taps 0.5 N(0,1), rou
 the embedding and the PLE rows N(0,1), every other linear N(0,1) / sqrt(K).
 
 One layer is generated, packed and written at a time (one shard per layer, one expert's matrices at a
-time), so the peak is about one layer's tensors (~3 GB at N = 4, ESTIMATED), not the model. Size: ~1.4 GB
+time), so the peak is about one layer's tensors (~3 GB at N = 4), not the model. Size: ~1.4 GB
 a layer (the routed experts dominate) + 2.54 GB of embedding and head (+ 0.19 GB of the head's dense part and
-5.03 GB of bf16 experts with --mtp; derived) - measured at N = 4 with --mtp: 13.52 GB. Afterwards `check.py <out-dir> [--ple <dir>]` must print
+5.03 GB of bf16 experts with --mtp): 13.52 GB at N = 4 with --mtp. Afterwards `check.py <out-dir> [--ple <dir>]` must print
 ACCEPTED, and `ple_int8.py <out-dir> <out-dir>-ple-int8` makes the PLE file the engine reads.
 """
 import argparse

@@ -42,22 +42,22 @@
 #            The continuation is the engine's own greedy text, the text the drafter predicts when serving
 #   quant / export / check  unchanged (calib.py feeds the block rows through Inkling's embed_norm)
 #   Output: QUANT_ROOT/Inkling-2-Mini-DFlash2-W4A16-g64-<date>/, QUANT_ROOT/dflash-inkling-current points at it.
-#   On the box, from the engine tree, under the card's lock:
-#     MODEL=inkling CARD=1 B70_CARD_RUN="tools/gpu_lock.sh card" tools/quantize/quantize_dflash.sh start
+#   Under the card's lock:
+#     MODEL=inkling CARD=1 B70_CARD_RUN="<card wrapper>" tools/quantize/quantize_dflash.sh start
 #
 # MODEL=flash-next (Qwen3.8-Flash-Next's DFlash 2 drafter; everything else as MODEL=inkling):
 #   sources  tools/quantize/dflash/flash_next_sources.py: the training requests rendered by Flash-Next's chat template
 #            (its tokenizer is not Qwen3.8-27B's), transformers from SITE
-#   taps     ONE b70-decode --parallel pp --dump-taps over every request (one load of the model, both cards, through
+#   taps     one b70-decode --dump-taps over every request (one load of the model, both cards, through
 #            B70_BOX_RUN when set: <wrapper> -- <cmd>): each tap the mean of H's four streams after layers 5 / 15 /
 #            25 / 35 / 45, MAX_CONT greedy ids; ~65 GB pinned host memory while it runs
 #   quant / export / check  unchanged (the target's plain embedding rows)
 #   Output: QUANT_ROOT/Qwen3.8-Flash-Next-DFlash2-W4A16-g64-<date>/, QUANT_ROOT/dflash-flash-next-current points at it.
-#   From the engine tree, use the same OUT for sources, taps on both cards, then quant on CARD:
+#   Use the same OUT for sources, taps on both cards, then quant on CARD:
 #     export MODEL=flash-next OUT=$B70_DATA/quant/Qwen3.8-Flash-Next-DFlash2-W4A16-g64-<date>
 #     tools/quantize/quantize_dflash.sh run --only sources
-#     B70_BOX_RUN="tools/gpu_lock.sh box" tools/quantize/quantize_dflash.sh run --only taps
-#     CARD=1 B70_CARD_RUN="tools/gpu_lock.sh card" tools/quantize/quantize_dflash.sh run
+#     B70_BOX_RUN="<two-card wrapper>" tools/quantize/quantize_dflash.sh run --only taps
+#     CARD=1 B70_CARD_RUN="<card wrapper>" tools/quantize/quantize_dflash.sh run
 #
 # MODEL=dspine (tencent/Qwen3.8-27B-DSpine-b16, the 16-row-block drafter with the code bridge; as MODEL=qwen except):
 #   taps     probe_dflash_iter with our Qwen3.8 DFlash 2 drafter (TAP_DRAFTER; the engine loads no DSpine drafter)
@@ -68,8 +68,8 @@
 #            and the version scalars (checked 1) not shipped
 #   Output: QUANT_ROOT/Qwen3.8-27B-DSpine-b16-W4A16-g64-<date>/, QUANT_ROOT/dflash-dspine-current points at it.
 #
-# MODEL=qwen4 (Qwen4-35B-A3B's DFlash 2 drafter: incoai/Qwen4-35B-A3B-DFlash2, RadixArk/Qwen4-35B-A3B-Dflash2 fine-tuned on
-# long context, the same shape; DRAFTER=RadixArk/Qwen4-35B-A3B-Dflash2 with its own OUT makes the earlier export):
+# MODEL=qwen4 (Qwen4-35B-A3B's DFlash 2 drafter: incoai/Qwen4-35B-A3B-DFlash2; DRAFTER=RadixArk/Qwen4-35B-A3B-Dflash2,
+# the same shape fine-tuned on long context, with its own OUT):
 #   sources  render the recordings with Qwen4's tokenizer and chat template.
 #   taps     one b70-decode --dump-taps on CARD, layers 19 / 23 / 27 / 31 / 35, each read at the next layer's
 #            attention input.
@@ -81,13 +81,12 @@
 # model.safetensors, dflash_recipe.json, README.md); the work beside it in $OUT.work/ (sources.json, taps/, raw/,
 # .done-*, RESULT, run.pid, run.log -> LOGDIR/run-<time>.log); QUANT_ROOT/dflash-current points at OUT.
 #
-# AutoRound: the LATEST of our fork ~/auto-round (AR_REPO), not a fixed pin: the
-# hash branch AR_REF (local-patches-v2 = upstream main + the cached-OpenCodeInstruct commit) has when `start` or
-# `run` begins, resolved by tools/quantize/ar_latest.sh and recorded (hash + upstream base) in the recipe and the
-# README. No patch file (AR_PATCH=0: auto-round-local.patch's BOS/EOS fix is upstream, #2591, and the calibration
-# rows here are our own tensors). A run keeps the hash it started with ($OUT.work/ar_commit): `start` on a run
-# whose branch has moved refuses (AR_COMMIT=<recorded hash> resumes it on the old build). The clone keeps no old
-# pins (it only moves forward). Installed by tools/quantize/ar_pin.sh beside VENVPY, transformers 5.19.0 in SITE.
+# AutoRound: the newest commit of branch AR_REF (local-patches-v2: upstream main + a commit that reads
+# OpenCodeInstruct from the cache) of the clone AR_REPO (~/auto-round), resolved by tools/quantize/ar_latest.sh when
+# `start` or `run` begins and recorded (hash + upstream base) in the recipe and the README; no patch file (AR_PATCH=0).
+# A run keeps the hash it started with ($OUT.work/ar_commit): `start` on a run whose branch has moved refuses
+# (AR_COMMIT=<recorded hash> resumes it on that build). Installed by tools/quantize/ar_pin.sh beside VENVPY,
+# transformers 5.19.0 in SITE.
 #
 # Overridables (environment): DRAFTER (z-lab/Qwen3.8-27B-DFlash2 or a snapshot dir), TARGET
 # (urakozz/Qwen3.8-27B-W4A16-g64-AutoRound-GPTQ or a dir), RECORDINGS (space-separated dirs), QUANT_ROOT

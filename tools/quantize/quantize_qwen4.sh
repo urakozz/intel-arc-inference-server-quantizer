@@ -13,15 +13,12 @@
 #                                                        when only the source's MTP weights changed (CPU, minutes)
 #
 # The two runs (each its own OUT, QUANT_ROOT/Qwen4-35B-A3B-W4A16-g64[-RTN]-<date>, and `current` link):
-#   rtn    round to nearest, int4 g64, no calibration data (autoround_run.py --plain-rtn): the first export the engine
-#          and the judge read, minutes of card time
+#   rtn    round to nearest, int4 g64, no calibration data (autoround_run.py --plain-rtn), minutes of card time
 # BITS=8 (default 4): W8A16 - every linear quantised above int8 g64 symmetric (the MTP head's routed experts too), the
 #          same layers bf16, the config's bits 8; its own OUT (QUANT_ROOT/Qwen4-35B-A3B-W8A16-g64[-RTN]-<date>) and
-#          `current` link (qwen4-35b-a3b-w8-<run>-current). The engine has no 8-bit kernels yet: it cannot load this.
+#          `current` link (qwen4-35b-a3b-w8-<run>-current).
 #          It keeps the source's bf16 n-gram table beside ple-int8/ (no `drop` stage): the quality-first export ships
-#          the original table. Export 101.7 GB: 39.9 GB of weights (the int4 RTN export's tensors with qweight / qzeros
-#          doubled) + 20.8 GB of ple-int8/ + the 41.0 GB bf16 table. rtn at BITS=8 expected near the int4 RTN's 19 min of one card and 78 GiB
-#          peak RSS (the same blocks read and written, twice the packed bytes)
+#          the original table. Export 101.7 GB: 39.9 GB of weights + 20.8 GB of ple-int8/ + the 41.0 GB bf16 table
 #   tuned  AutoRound sign-SGD, ITERS (200) on NSAMPLES (128) x SEQLEN (2048) rows of nvidia/OpenCodeInstruct through the
 #          model's own chat encoder (the model is for agentic coding), batch BATCH (8): ~0.8 G routed weights a block,
 #          40 blocks, one card for its whole length. The tokenizer is the checkpoint's tokenizer-compat/ (the rendered
@@ -29,7 +26,7 @@
 #
 # Stages (a finished stage leaves $OUT/.done-<stage>; a rerun skips it):
 #   quant  tools/quantize/qwen4exp/autoround_run.py: W4A16, group 64, symmetric, format auto_round:auto_gptq, low CPU
-#          memory (the fused-MoE original is read one block at a time from the 8 TB disk), low GPU memory, on card CARD
+#          memory (the fused-MoE original is read one block at a time), low GPU memory, on card CARD
 #          under its lock and a RAM_CAP_GB memory cap. Quantised: the routed experts (exported per expert), the shared
 #          experts, QSA q/k/v/o, GDN qkv / z / out; the MTP head's routed experts RTN int4 g64 at export. Kept bf16: the
 #          routers, hyper-connections, shared_expert_gate, GDN in_proj_a / b, the QSA indexer, the PLE layer, norms,
@@ -37,8 +34,8 @@
 #          and shared expert. Per-block resume (AR_RESUME_DIR=$OUT/resume). The PLE table (41 GB bf16) is streamed once
 #          into a raw file in PLE_DIR (NVMe) and read by mmap. Stall watch: the tuning process runs in its own session
 #          ($OUT/quant.pid); when the run's log has not been written for STALL_MIN (40) minutes while it lives (a block
-#          takes 15-19 min; 2026-12-04 a copy-engine timeout on the card left it spinning at 100 % CPU, no I/O, for
-#          7.5 h), the run writes "QWEN4 QUANT: STALLED at <block> ..." with the kernel's xe reset / timeout / wedged
+#          takes 15-19 min; a copy-engine timeout on the card can leave it spinning at 100 % CPU with no I/O),
+#          the run writes "QWEN4 QUANT: STALLED at <block> ..." with the kernel's xe reset / timeout / wedged
 #          lines, TERMs then KILLs its process group (the card lock goes with it) and runs the stage again, which
 #          resumes from the saved blocks - at most RESTARTS (3) times, then "QWEN4 QUANT: FAIL ..."
 #   scales every int4 group scale f16 (qwen4exp/scales_f16.py; RTN writes the dense rows' scales bf16)
@@ -57,8 +54,8 @@
 #          vision tower not counted, lm_head kept); provenance appended to the export's README.md; the last line is
 #          "QWEN4 QUANT: OK <export>" or "QWEN4 QUANT: FAIL ..." (also in $OUT/RESULT)
 #
-# Disks: the source on the 8 TB disk (HF_HUB, where `hf download --cache-dir ~/b70/hdd/hf-hub` puts it); the export on
-# QUANT_ROOT ($B70_DATA/hdd/quant: ~41 GB export with its 20.8 GB ple-int8/ (79 GB until `drop`) + resume/ ~17 GB for tuned); PLE_DIR on the NVMe
+# Disks: the source in HF_HUB (`hf download --cache-dir $B70_DATA/hdd/hf-hub` puts it there); the export on QUANT_ROOT
+# ($B70_DATA/hdd/quant: ~41 GB export with its 20.8 GB ple-int8/ (79 GB until `drop`) + resume/ ~17 GB for tuned); PLE_DIR on an NVMe
 # (41 GB while `quant` runs; move it to $B70_DATA/trash afterwards). Guards (`start`): the dry run passes,
 # MemAvailable >= RAM_MIN_GB (64), QUANT_ROOT >= DISK_MIN_GB (150) free, PLE_DIR's disk >= 45 GB free (or holds the
 # file); AutoRound runs in a systemd scope capped at RAM_CAP_GB (100) with no swap, so an overrun kills the run
@@ -247,11 +244,10 @@ EOF
   echo "QWEN4 QUANT: OK $ex" | tee "$OUT/RESULT"
 }
 
-# mtp: the source's newer revision changed only the MTP head (Qwen/Qwen4-35B-A3B e45bb952, 2026-12-07: all 32 mtp.*
-# tensors, every other tensor byte-identical). AutoRound never tunes the head: its export copies mtp.* and rounds the
-# routed experts to nearest, into model_extra_tensors.safetensors alone, so that file is rebuilt by the same function
-# (qwen4exp/mtp_refresh.py: first reproduced byte for byte from the old revision, then from the new), then bf16 and the
-# export check against the new revision, and one provenance line.
+# mtp: for a source revision that changes only the MTP head. AutoRound never tunes the head: its export copies mtp.*
+# and rounds the routed experts to nearest, into model_extra_tensors.safetensors alone, so that file is rebuilt by the
+# same function (qwen4exp/mtp_refresh.py: first reproduced byte for byte from the revision the export was made from,
+# then from MODEL's), then bf16 and the export check against MODEL's revision, and one provenance line.
 refresh_mtp() {   # [export dir]: else the finished run's
   local ex old rev
   if [ -n "${1:-}" ]; then
@@ -262,7 +258,7 @@ refresh_mtp() {   # [export dir]: else the finished run's
     ex=$(export_dir)
   fi
   SNAP=$(snapshot)
-  # the revision it was made from: the provenance's source line
+  # the revision the export was made from: the provenance's source line
   rev=$(grep -o -E -- "^- source: \`[^\`]+\` at \`[0-9a-f]{40}\`" "$ex/README.md" | grep -o -E "[0-9a-f]{40}" | head -1)
   [ -n "$rev" ] || die "$ex/README.md names no source revision (its '- source: ... at <hash>' line)"
   old="$HF_HUB/models--${MODEL//\//--}/snapshots/$rev"

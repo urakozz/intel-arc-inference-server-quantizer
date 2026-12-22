@@ -30,13 +30,11 @@
 #          rounding of W R_K at the file's scales; the last line is "D1 W8A8: OK <file>" or "D1 W8A8: FAIL ..."
 #          (also in $OUT/RESULT)
 #
-# Device and time: fp32 throughout - the box CPU (AVX2, no bf16) runs bf16 matmuls ~1000x slower, and bf16 on a card
-# would round W R_K before its int8 rounding. A 2B pass of 128 x 2048 tokens at 200 iterations is ~29 PFLOP of
-# fp32 (24 blocks x 200 iterations x 8 x 2048 tokens x ~3 x 2 x 61 M weights), derived: DEVICE=cpu (22 threads at
-# an effective ~0.5 TFLOP/s) ~16 h; DEVICE=xpu (one card, fp32 on its vector engines at an effective ~7 TFLOP/s)
-# ~1-1.5 h. The real rate is `status`'s seconds per block after the first block. DEVICE=xpu needs a VENVPY whose
-# torch sees the card (the d1 venv's torch is the CPU build) with d1_ref's packages, and runs under the card's lock
-# (B70_CARD_RUN, as quantize_qwen4exp.sh).
+# Device and time: fp32 throughout - a CPU without bf16 instructions runs bf16 matmuls ~1000x slower, and bf16 on a
+# card would round W R_K before its int8 rounding. 128 x 2048 tokens at 200 iterations take about 16 h on 22 CPU
+# threads (DEVICE=cpu) and 1-1.5 h on a card (DEVICE=xpu); `status` prints the seconds per block. DEVICE=xpu needs a
+# VENVPY whose torch sees the card (the d1 venv's torch is the CPU build) with d1_ref's packages, and runs under the
+# card's lock (B70_CARD_RUN, as quantize_qwen4exp.sh).
 #
 # AutoRound: the latest of our clone AR_REPO (~/auto-round), branch AR_REF (local-patches-v2: upstream
 # intel/auto-round main + our local commits), resolved to a hash by tools/quantize/ar_latest.sh when the run begins

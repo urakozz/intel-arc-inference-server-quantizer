@@ -11,7 +11,7 @@ assert_quant_invariants), plus what is fixed for Kolibri:
                        "gptq" | "auto-round"; packing_format "auto_round:auto_gptq" when present;
                        `dynamic` rules only "-:" exclusions; every `extra_config` entry bits 16, or
                        bits 4 at g64 / g128 symmetric
-  int4 linears         every routed and shared expert's gate/up/down_proj (the shared experts int4 as the
+  int4 linears         every routed and shared expert's gate/up/down_proj (the shared experts int4 as
                        our export ships them) (and q/k/v/o_proj with
                        --attn int4):
                        qweight I32 [K/8, N], scales F16 [K/64, N] (g64 exactly), finite (subnormals

@@ -223,7 +223,7 @@ def text_config(snapshot: str, layers: int | None = None, experts: str = DEFAULT
         tc.num_experts, tc.num_experts_per_tok, tc.moe_intermediate_size, tc.norm_topk_prob = 0, 0, 0, True
     if tc.tie_word_embeddings:
         die("tie_word_embeddings is true; the family ships a separate lm_head")
-    tc._attn_implementation = "eager"          # fp32 softmax over the masked row: the contract (doc 03)
+    tc._attn_implementation = "eager"          # fp32 softmax over the masked row: the contract
     # the dense model has no experts: transformers refuses an experts implementation on its class (None: its default)
     tc._experts_implementation = None if tc.q4_dense else experts
     tc.dtype = dtype
@@ -386,8 +386,8 @@ class Ckpt:
         e, s = self._hdr[fn][k], self._hdr[fn]["__start__"]
         dt = {"BF16": np.uint16, "F16": np.float16, "F32": np.float32, "I8": np.int8, "I64": np.int64}[e["dtype"]]
         a, b = e["data_offsets"]
-        # One map per FILE, the tensor a view into it: mmap.mmap dups the descriptor, so a map per tensor held one
-        # open file per PLE shard and the test process ran out (r30.host: EMFILE after a few port models).
+        # One map per FILE, the tensor a view into it: mmap.mmap dups the descriptor, so a map per tensor would hold one
+        # open file per PLE shard and run the process out of descriptors.
         if fn not in self._maps:
             self._maps[fn] = np.memmap(os.path.join(self.dir, fn), dtype=np.uint8, mode="r")
         return self._maps[fn][s + a:s + b].view(dt).reshape(tuple(e["shape"])), e["dtype"]
@@ -1839,7 +1839,7 @@ def cmd_ppl(a) -> None:
 
 # ------------------------------------------------------------------------------------------------
 # kv8: the int8 KV cache's error on this model - Qwen3.8's method
-# (docs/probes/probe-int8-kv-qwen38-2026-10-06.md, kv_int8_probe.py): one teacher-forced forward per arm over the same
+# (kv_int8_probe.py): one teacher-forced forward per arm over the same
 # ids, every arm's logits against the bf16-KV arm's, row by row. Arms (the QSA layers' attention, eager_attention_forward
 # patched; the indexer's compressed keys are untouched in every arm):
 #   bf16     the reference's own eager attention (the reference arm)

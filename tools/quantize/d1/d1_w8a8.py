@@ -16,7 +16,7 @@ output channel, int8 activations symmetric per row, dynamic) whose activation ro
 (`int_b70`: s = max|x R_K| / 127, q = sat_rte(x R_K / s), pf_had_quant's form, in place of AutoRound's max / 128
 with a clip), sign-SGD `--iters` iterations on calib.py's synthetic d1 requests (`--nsamples` x `--seqlen` tokens,
 packed by d1's own prompt and `set` packing). `--iters 0` runs AutoRound's plain RTN: a quick smoke test of the
-pipeline, not a product. fp32 throughout (`amp` off): the box CPU has no bf16 (`--device cpu`), and on a card
+pipeline, not a product. fp32 throughout (`amp` off): a CPU without bf16 instructions runs it far slower (`--device cpu`), and on a card
 (`--device xpu`) bf16 would round W R_K before its int8 rounding. The file is written from the tuned layers' own
 int8 and scales (no AutoRound export format): FILE, its layout in `HEADER_LAYOUT`.
 

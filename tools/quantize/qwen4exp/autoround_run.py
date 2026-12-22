@@ -23,24 +23,23 @@ keeps every finished block resident - the whole 360 GB model by the end - and di
 would only RTN the head anyway; head_rtn.py packs it afterwards by the engine's rule.
 
 The MTP head (`mtp.*`) is not a transformers module, so it is never tuned: at export AutoRound
-(`missing_tensors.py` of the pinned commit) copies the source's `mtp.*` tensors, splits the fused experts per
+(`missing_tensors.py`) copies the source's `mtp.*` tensors, splits the fused experts per
 expert and quantises every linear not in the ignore list by RTN int4 g64. Ours keeps the head's attention and
 shared expert bf16 (`loader::q4_mtp_desc`), so those two are in the ignore list; its 512 routed
 experts come out int4 g64 per expert, the rest bf16, declared in `extra_config`.
 
 Low CPU memory: the fused-MoE original is built as a meta skeleton and each block materialised from the
 checkpoint, tuned, written to the export and freed - except the PLE table, see ple_table_from_file. Calibration: nvidia/OpenCodeInstruct through the checkpoint's chat template (each row a
-user turn and the assistant's answer, ending in <|im_end|>; the per-sample BOS/EOS reset is upstream, #2591) -
-the model is for agentic coding. The pinned commit is our fork commit whose `calib_dataset.py` reads the
+user turn and the assistant's answer, ending in <|im_end|>; AutoRound resets its BOS/EOS count per sample) -
+the model is for agentic coding. The AutoRound commit is one whose `calib_dataset.py` reads the
 dataset's cached parquet shards (`_load_cached_parquet_dataset`); its fallback is a hub download, which the offline
 environment turns into an error. Before AutoRound starts, the cache must hold all of the dataset's
 `data/train-*.parquet` shards (OPENCODE_SHARDS), or this refuses - the run can never fall back to pile-10k.
 
 --bits 8: W8A16, every linear named above int8 symmetric at group --group (64; the MTP head's routed experts too, by
-the same export rule), the same layers kept bf16; the config says bits 8. On Qwen4-35B-A3B's bf16 weights (RTN,
-relative Frobenius error of the dequantised matrix): int8 g64 0.61-0.81 %, g128 0.67-0.96 %, per output channel
-0.78-2.56 % (GDN out_proj worst), int4 g64 11-14 % - g64 is the most exact of the three at 1.5 % more bytes than g128,
-and its scales are laid out [K/64][N] like the int4 rows'.
+the same export rule), the same layers kept bf16; the config says bits 8. Group 64 has the lowest rounding error of the
+int8 groupings (0.61-0.81 % relative on Qwen4-35B-A3B; int4 g64 has 11-14 %), and its scales are laid out [K/64][N]
+like the int4 rows'.
 
 --bits 3 / --group 128: the routed experts (`model.language_model.layers.N.mlp.experts.E.{gate,up,down}_proj`) at
 that width and group, everything else as above (the dense linears int4 g64, tuned in the same loop). --blocks N,M,..:
@@ -62,7 +61,7 @@ import of xgrammar that transformers' remote-code check refuses without it); --t
 loads the shipped tokenizer.json and chat template instead (tokenizer_from_subfolder): AutoRound renders each
 calibration turn as text and tokenizes that text, and on 300 OpenCodeInstruct rows the compat template's text and
 ids equal the checkpoint's own encoder's (and Qwen3.8's tokenizer.json ids). --plain-rtn: round to nearest, int4
-g64, no calibration data and no activation statistics (iters 0, disable_opt_rtn) - the fast first export.
+g64, no calibration data and no activation statistics (iters 0, disable_opt_rtn).
 
 Resumable through AutoRound's per-block checkpoint
 (`AR_RESUME_DIR`, set by the script): a rerun with the same settings skips the blocks already written.
@@ -124,8 +123,8 @@ def drop_shared_expert_rule(dense: bool = False) -> None:
 def ple_table_from_file(ple_dir: str) -> None:
     """The 95.4 GiB PLE table as a file-backed (mmap) tensor instead of AutoRound's in-memory concatenation.
 
-    At the pinned commit, materialising layer 1 reads the 128 `ngram_embedding.shard_*` tensors and
-    `torch.cat`s them (`disk_stream_util._assemble_sharded_tensor`): ~190 GiB at the peak on a 121 GiB machine. Here
+    AutoRound's own materialisation of layer 1 reads the 128 `ngram_embedding.shard_*` tensors and
+    `torch.cat`s them (`disk_stream_util._assemble_sharded_tensor`): ~190 GiB at the peak. Here
     the shards are streamed once into one raw bf16 file in `ple_dir` (reused on a resume) and the table is
     `torch.from_file` of it: pages are read when a lookup touches them and the kernel may drop them again, so only
     the rows the calibration tokens hit stay resident. The file must be on a fast disk (NVMe): the first lookups

@@ -15,7 +15,7 @@ checkpoint (low CPU memory: one block of the 249 GB original in RAM at a time).
 
 Quantised, int4 g64 symmetric, export `auto_round:auto_gptq`, tuned: every block's routed experts (512 a MoE
 block, up 1024 -> 2688, down 2688 -> 1024), the shared expert, `fc1_latent_proj` / `fc2_latent_proj`, Mamba
-`in_proj` / `out_proj`, attention `q/k/v/o_proj` - the set Nemotron 3.5 Bolt's int4 checkpoints quantised. Kept bf16
+`in_proj` / `out_proj`, attention `q/k/v/o_proj`. Kept bf16
 by construction (not `nn.Linear`): the router (`mixer.gate`, fp32 logits) and its F32 bias, `conv1d`, the norms
 (the gated Mamba norm included), A_log / D / dt_bias, the embedding; `lm_head` is not AutoRound's (no
 `quant_lm_head`: a quantised layer outside the blocks turns low CPU memory and the per-block resume off) - the

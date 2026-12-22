@@ -1,12 +1,11 @@
 # Sourced by the quantize scripts (Qwen3.8, Qwen4, Flash-Next, DFlash, d1, Ripple, Nemotron) before ar_pin.sh:
-# the LATEST AutoRound of our clone instead of a fixed pin.
+# picks the AutoRound commit to build, the newest of a local clone's branch.
 #
-# In:  AR_REPO the clone (default ~/auto-round); AR_REF the branch to build (default local-patches-v2 = upstream
-#      intel/auto-round main + our local commits, however many);
-#      AR_COMMIT set by the caller: build exactly that commit (a run's recorded hash, or the old pin
-#      a6cf748739f2dd58e6c16b0ac849e92af7396e32, no longer kept in the clone: only the branch moves forward)
-# Out: AR_COMMIT (the 40-hex hash AR_REF had at this moment), AR_BASE (the newest upstream main commit
-#      it contains, the one under our local commits), AR_REF, AR_PATCH=0, AR_REPO - all exported, so the detached
+# In:  AR_REPO the clone (default ~/auto-round); AR_REF the branch to build (default local-patches-v2: upstream
+#      intel/auto-round main + local commits);
+#      AR_COMMIT set by the caller: build exactly that commit (a run's recorded hash)
+# Out: AR_COMMIT (the 40-hex hash of AR_REF), AR_BASE (the newest upstream main commit
+#      it contains, the one under the local commits), AR_REF, AR_PATCH=0, AR_REPO - all exported, so the detached
 #      `run` process builds the hash `start` resolved even if the branch moves in between. ar_pin.sh keys the package
 #      cache on the hash.
 AR_REPO="${AR_REPO:-$HOME/auto-round}"

@@ -21,8 +21,7 @@ ignore_layers as substrings, so `model.layers.1.mlp` would also take layer 10's 
 is AutoRound's sign-SGD tuning on the calibration rows (nsamples x seqlen), low_gpu_mem_usage.
 
 Low CPU memory and resume: AR_DISK_STREAM_MODEL=1 (set here) makes AutoRound build a meta skeleton and read each
-decoder layer from the checkpoint when its turn comes, so host RAM holds one layer, not the 155 GB model (a 200 GiB
-machine cannot hold it beside the calibration activations). With AR_RESUME_DIR set (the script sets it per arm),
+decoder layer from the checkpoint when its turn comes, so host RAM holds one layer, not the 155 GB model. With AR_RESUME_DIR set (the script sets it per arm),
 every finished layer is written to the export and its chained activations to AR_RESUME_DIR; a new process with
 the same settings continues after the last finished layer. Bienenelfe 1.1's cross-layer store (the K/V and key
 pools later sparse layers read) is written beside them as each layer is recorded done (KOLIBRI1_1_STORE_DIR,

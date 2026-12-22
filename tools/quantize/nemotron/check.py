@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Would the engine accept this Nemotron 3.5 Super int4 export? (Nemotron 3.5 Bolt's check at 55e8923f, for Super.)
+"""Would the engine accept this Nemotron 3.5 Super int4 export?
 
     check.py <export dir>
 

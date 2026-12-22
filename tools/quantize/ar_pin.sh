@@ -14,7 +14,7 @@
 #      the shell is left in /tmp: `python -` puts the cwd ahead of PYTHONPATH, so an
 #      auto-round checkout as cwd would shadow the pinned package.
 AR_VERSION=0.17.0
-AR_COMMIT="${AR_COMMIT:-6afaecdbe4092dc803f3e91026fe81a65b64b372}"   # default: intel/auto-round main, 2026-09-30, version 0.17.0
+AR_COMMIT="${AR_COMMIT:-6afaecdbe4092dc803f3e91026fe81a65b64b372}"   # default: intel/auto-round main, version 0.17.0
 AR_REPO="${AR_REPO:-https://github.com/intel/auto-round}"
 AR_PATCH="${AR_PATCH:-1}"
 AR_PATCH_FILE="$HERE/quantize/auto-round-local.patch"

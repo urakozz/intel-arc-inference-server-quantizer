@@ -18,8 +18,8 @@ matter (every .qzeros word, every .scales f16, every .g_idx):
            (GPTQ v1 zeros, symmetric zero point 8), g_idx absent or the identity
            k / g.
   lm_head  --lm-head quant: lm_head.{qweight,qzeros,scales} shipped and declared
-           (extra_config["lm_head"] bits 4) - auto-round after 0.14.2 drops
-           exactly this packing on its default RTN path; --lm-head keep:
+           (extra_config["lm_head"] bits 4) - auto-round's low-memory RTN
+           path declares the packing and does not do it; --lm-head keep:
            lm_head.weight shipped, no lm_head.qweight.
   coverage --source DIR (the unquantised model): every 2-D `.weight` of the
            source except the embeddings is either packed in the export or
@@ -61,7 +61,7 @@ matter (every .qzeros word, every .scales f16, every .g_idx):
            config.json name no local path. The last line is `NEMOCHONK GDN QUANT: OK <dir>` or
            `NEMOCHONK GDN QUANT: FAIL <reason>`.
 
-numpy is the only dependency (no torch): any venv with numpy, or on the Mac
+numpy is the only dependency (no torch): any venv with numpy, or
 `uv run --with numpy`. Exit 0 and one VERIFIED line, or exit 1 with every
 failure listed.
 

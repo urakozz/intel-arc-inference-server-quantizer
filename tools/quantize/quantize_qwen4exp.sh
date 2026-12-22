@@ -25,9 +25,9 @@
 #          non-expert linears' scales in bf16; converted exactly or refused
 #   bf16   every tensor AutoRound did not quantise is bitwise the source's (the ignore list, routers, norms, the
 #          PLE table, ...) (tools/quantize/qwen4exp/bf16_same.py)
-#   head   lm_head packed by the engine's RTN g64 rule and declared 4-bit (tools/quantize/qwen4exp/head_rtn.py):
-#          AutoRound's quant_lm_head would turn its low-CPU-memory mode and the resume off, for a head it only
-#          RTNs anyway (with BF16 scales the loader refuses)
+#   head   (HEAD=int4 only) lm_head packed by the engine's RTN g64 rule and declared 4-bit
+#          (tools/quantize/qwen4exp/head_rtn.py): AutoRound's quant_lm_head would turn its low-CPU-memory mode and the
+#          resume off, for a head it only RTNs anyway (with BF16 scales the loader refuses)
 #   ple    the PLE table to the engine's int8 file, $EXPORT-ple-int8 (tools/quantize/qwen4exp/ple_int8.py)
 #   check  tools/quantize/qwen4exp/check.py (the engine's rules for this family, the int8 PLE file sampled bit
 #          for bit) and tools/quantize/check_gptq_export.py --lm-head quant --source (every linear packed or
@@ -43,27 +43,22 @@
 # BLOCKS=3,23,44 tunes and writes only those decoder blocks (a sample: the others run forward only and are not
 # written). OUT defaults to QUANT_ROOT/Qwen3.8-Flash-Next-experts-int3-g<GROUP>-<date> (+ -blocks-<list>).
 #
-# Disks: QUANT_ROOT (the 8 TB disk: the export grows ~1.4 GB a layer, +102 GB of bf16 PLE table after layer 1,
+# Disks: QUANT_ROOT (a large disk: the export grows ~1.4 GB a layer, +102 GB of bf16 PLE table after layer 1,
 # ~172 GB at the end, + the int8 PLE file 51.8 GB + resume/ 21.5 GB = ~250 GB) and PLE_DIR (NVMe, 102 GB while
 # `quant` runs; move it to $B70_DATA/trash afterwards).
 # Guards: `start` refuses unless the download check passes, MemAvailable >= RAM_MIN_GB (100), QUANT_ROOT has
 # >= DISK_MIN_GB (300) and PLE_DIR's disk >= 110 GB free (or holds the file already); AutoRound runs in a systemd scope capped at RAM_CAP_GB
 # (115) with no swap, so a memory overrun kills the run (resumable) instead of the machine.
 #
-# AutoRound: the LATEST of our fork ~/auto-round (AR_REPO), not a fixed pin: the hash
-# branch AR_REF (local-patches-v2) has when `start` or `run` begins, resolved by tools/quantize/ar_latest.sh: upstream
-# main + one local commit that reads OpenCodeInstruct's cached parquet and loads snapshots local-only (the commit
-# is only in that clone); no patch file (AR_PATCH=0): the BOS/EOS fix of auto-round-local.patch is
-# upstream (#2591) and nothing on this path reads WrapperLinear.in_features. The hash and its upstream base are
-# recorded in the export's README and qwen4exp_recipe.json. A run keeps the hash it started with ($OUT/ar_commit):
-# `start` (the per-block resume) on a run whose branch has moved REFUSES - AR_COMMIT=<recorded hash> resumes it on
-# the old build (the clone keeps no old pins). Why not the Qwen3.8 scripts' 6afaecdb: b58069ea (since then in upstream main) adds the per-block resume
-# (AR_RESUME_DIR), the vectorised QSA indexer (#2579, the 12 QSA blocks) and routed MoE forward (#2615);
-# both commits pin Qwen4's ngram table on the CPU and export the MTP head (tools/quantize/README.md,
-# "Qwen3.8-Flash-Next: our AutoRound export"). Installed by tools/quantize/ar_pin.sh beside VENVPY
-# (~/auto-round/.venv: torch 2.14 + XPU), with transformers 5.19.0 (the quantize run's pin,
-# tools/oracle/qwen4exp_requirements.txt) in SITE first on PYTHONPATH - a Qwen4 model (model_type qwen4 / qwen4_moe)
-# on the venv's own transformers instead (5.26, the first release with the Qwen4 classes).
+# AutoRound: the newest commit of branch AR_REF (local-patches-v2: upstream main + a commit that reads
+# OpenCodeInstruct's cached parquet and loads snapshots local-only) of the clone AR_REPO (~/auto-round), resolved by
+# tools/quantize/ar_latest.sh when `start` or `run` begins; no patch file (AR_PATCH=0). The hash and its upstream base
+# are recorded in the export's README and qwen4exp_recipe.json. A run keeps the hash it started with ($OUT/ar_commit):
+# `start` (the per-block resume) on a run whose branch has moved refuses - AR_COMMIT=<recorded hash> resumes it on
+# that build. The commit must have the per-block resume (AR_RESUME_DIR), the vectorised QSA indexer and the routed MoE
+# forward. Installed by tools/quantize/ar_pin.sh beside VENVPY (~/auto-round/.venv: torch 2.14 + XPU), with
+# transformers 5.19.0 (tools/oracle/qwen4exp_requirements.txt) in SITE first on PYTHONPATH - a Qwen4 model
+# (model_type qwen4 / qwen4_moe) on the venv's own transformers instead (5.26, the first release with the Qwen4 classes).
 #
 # Overridables (environment): MODEL (Qwen/Qwen3.8-Flash-Next or a snapshot dir), QUANT_ROOT
 # ($B70_DATA/quant), OUT (default: the run `current` points at, else QUANT_ROOT/Qwen3.8-Flash-Next-

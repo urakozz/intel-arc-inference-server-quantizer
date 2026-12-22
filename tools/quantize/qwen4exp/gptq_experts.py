@@ -55,7 +55,7 @@ matrix's input dimension. The stages of `quantize_qwen4exp.sh int3 run`:
 
 The rotation, rounding, clip search and the GPTQ dequant reuse expert_forms.py; the streamed model and the
 reference's pieces come from tools/oracle/qwen4exp_ref.py. Run under the auto-round venv (torch + XPU, its own
-transformers 5.26) on the box; the quant stage under the card lock.
+transformers 5.26) on the GPU machine; the quant stage under the card lock.
 """
 import argparse
 import glob
@@ -801,7 +801,7 @@ def cmd_quant(a) -> None:
 
 
 def old_pass(env, L: int):
-    """The batched pass the first version ran: layers 0 .. L one cache, MoE input and routes at layer L, the layer's
+    """The batched pass: layers 0 .. L one cache, MoE input and routes at layer L, the layer's
     own experts included. Used by `equal` only. Returns (X [n, H] bf16 cpu, routes [n, k] int32)."""
     cap: dict = {}
     layer = env.model.model.layers[L]
@@ -819,7 +819,7 @@ def old_pass(env, L: int):
 
 
 def cmd_equal(a) -> None:
-    """The one-layer-per-block pass against the first version's batched pass on a few calibration rows: block L's
+    """The one-layer-per-block pass against the batched pass on a few calibration rows: block L's
     MoE input and routes, from layers 0 .. L-1 carried through residual files, against layers 0 .. L in one go.
     The card's results move with where its buffers sit (one token in 8192 differs by an ulp after the allocator
     is emptied, and a recurrent layer carries it through its row), so the batched pass is also run twice, the
